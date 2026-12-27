@@ -7,22 +7,27 @@ import org.springframework.web.bind.annotation.*;
 
 import com.uresha.finance_service.model.Transaction;
 import com.uresha.finance_service.repository.TransactionRepository;
-
+import org.springframework.kafka.core.KafkaTemplate;
 
 @RestController
 @RequestMapping("/transactions")
 public class TransactionController {
     
     private final TransactionRepository repository;
+    private final KafkaTemplate<String, Transaction> kafka;
 
-    public TransactionController(TransactionRepository repository) {
+    public TransactionController(TransactionRepository repository,
+                                KafkaTemplate<String, Transaction> kafka) {
         this.repository = repository;
-    }
+        this.kafka = kafka;
+}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Transaction add(@Valid @RequestBody Transaction transaction) {
-        return repository.save(transaction);
+       Transaction saved = repository.save(transaction);
+        kafka.send("transactions", saved.getCategory(), saved);
+        return saved;
     }
 
     @GetMapping
